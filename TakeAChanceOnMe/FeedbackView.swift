@@ -16,10 +16,6 @@ struct FeedbackView: View {
     @State private var showingMailSheet = false
     @State private var showingMailUnavailable = false
 
-    private let accentPurple = Color(red: 0.7, green: 0.5, blue: 1.0)
-    private let bgDark = Color(red: 0.15, green: 0.12, blue: 0.25)
-    private let textDim = Color(red: 0.6, green: 0.55, blue: 0.75)
-
     enum FeedbackType: String, CaseIterable {
         case bug = "Bug Report"
         case feature = "Feature Request"
@@ -57,15 +53,8 @@ struct FeedbackView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                LinearGradient(
-                    gradient: Gradient(colors: [
-                        Color(red: 0.6, green: 0.7, blue: 1.0),
-                        Color(red: 0.8, green: 0.6, blue: 1.0)
-                    ]),
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .ignoresSafeArea()
+                // REM: HIG review 2026-12-06 — shared higher-contrast gradient (Theme.swift).
+                ThemeBackground()
 
                 ScrollView {
                     VStack(spacing: 20) {
@@ -76,26 +65,31 @@ struct FeedbackView: View {
                         }
                         .pickerStyle(.segmented)
 
+                        // REM: HIG review 2026-12-06. The hint used to sit on the box by a -190 pt
+                        // nudge, which drifts at other text sizes. Now it is an overlay pinned to the
+                        // box's top-left corner, so it moves with the box at any size.
                         TextEditor(text: $feedbackText)
-                            .font(.system(size: 18, design: .monospaced))
+                            .font(.body.monospaced())
                             .frame(minHeight: 200)
                             .scrollContentBackground(.hidden)
+                            .foregroundStyle(.white)
+                            .accessibilityLabel(feedbackType == .bug ? "Bug report" : "Feature request")
+                            .overlay(alignment: .topLeading) {
+                                if feedbackText.isEmpty {
+                                    Text(feedbackType == .bug
+                                         ? "Describe what happened and what you expected..."
+                                         : "Describe the feature you'd like to see...")
+                                        .font(.body.monospaced())
+                                        .foregroundStyle(.white.opacity(0.75))
+                                        .padding(.top, 8)
+                                        .padding(.leading, 5)
+                                        .allowsHitTesting(false)
+                                        .accessibilityHidden(true)
+                                }
+                            }
                             .padding(12)
                             .background(.ultraThinMaterial)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
-                            .foregroundStyle(.white)
-
-                        if feedbackText.isEmpty {
-                            Text(feedbackType == .bug
-                                 ? "Describe what happened and what you expected..."
-                                 : "Describe the feature you'd like to see...")
-                                .font(.system(size: 18, design: .monospaced))
-                                .foregroundStyle(.white.opacity(0.4))
-                                .allowsHitTesting(false)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 28)
-                                .padding(.top, -190)
-                        }
 
                         Button {
                             if MFMailComposeViewController.canSendMail() {
@@ -106,16 +100,18 @@ struct FeedbackView: View {
                         } label: {
                             HStack {
                                 Image(systemName: "paperplane.fill")
-                                    .font(.system(size: 18))
+                                    .font(.body)
+                                    .accessibilityHidden(true)
                                 Text("Send")
-                                    .font(.system(size: 18, weight: .semibold, design: .monospaced))
+                                    .font(.body.weight(.semibold).monospaced())
                             }
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(feedbackText.isEmpty ? .white.opacity(0.2) : accentPurple)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .foregroundStyle(Theme.onWhite)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                         }
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.roundedRectangle(radius: 10))
+                        .controlSize(.large)
+                        .tint(.white)
                         .disabled(feedbackText.isEmpty)
                     }
                     .padding(16)
@@ -126,8 +122,6 @@ struct FeedbackView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Cancel") { dismiss() }
-                        .font(.system(size: 18, design: .monospaced))
-                        .foregroundStyle(.white)
                 }
             }
             .sheet(isPresented: $showingMailSheet) {

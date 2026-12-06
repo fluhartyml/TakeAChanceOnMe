@@ -34,75 +34,67 @@ struct DiceBagView: View {
 
     @FocusState private var focusedField: Int?
 
+    // REM: HIG review 2026-12-06. Result digits scale with the text-size setting.
+    @ScaledMetric(relativeTo: .title) private var resultSize: CGFloat = 28
+
     var body: some View {
         ZStack {
-            // Same gradient as Tab 1
-            LinearGradient(
-                gradient: Gradient(colors: [
-                    Color(red: 0.6, green: 0.7, blue: 1.0),
-                    Color(red: 0.8, green: 0.6, blue: 1.0)
-                ]),
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
-            .onTapGesture {
-                focusedField = nil
-            }
+            ThemeBackground()
+                .onTapGesture { focusedField = nil }
 
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 Text("Dice Bag")
-                    .font(.system(size: 28, weight: .medium))
-                    .foregroundColor(.white)
-                    .padding(.top, 20)
+                    .font(.largeTitle.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, 12)
 
                 // Column headers
-                HStack(spacing: 0) {
-                    Text("Roll")
-                        .frame(width: 60)
-                    Text("Result")
-                        .frame(maxWidth: .infinity)
-                    Text("Max")
-                        .frame(width: 80)
+                HStack(spacing: 12) {
+                    Text("Roll").frame(width: 64)
+                    Text("Result").frame(maxWidth: .infinity)
+                    Text("Max").frame(width: 92)
                 }
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(.white.opacity(0.7))
-                .padding(.horizontal, 30)
+                .font(.headline)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 20)
+                .accessibilityHidden(true)
 
-                ScrollView {
-                    VStack(spacing: 6) {
-                        ForEach(0..<7, id: \.self) { index in
-                            dieRow(index: index)
-                        }
+                // REM: HIG review 2026-12-06. The homemade ScrollView + VStack clipped the top die
+                // under the headers (he spotted it on the 16e). Apple's List with its background
+                // hidden keeps the gradient, sizes the rows itself, and only scrolls when the
+                // rows really don't fit (large text sizes), never by a few points.
+                List {
+                    ForEach(0..<7, id: \.self) { index in
+                        dieRow(index: index)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 3, leading: 20, bottom: 3, trailing: 20))
                     }
-                    .padding(.horizontal, 30)
                 }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
                 .scrollDismissesKeyboard(.interactively)
+                .environment(\.defaultMinListRowHeight, 44)
 
-                Spacer()
+                GenerateButton(action: generate)
+                    .padding(.horizontal, 32)
 
-                // Generate button
-                Button(action: generate) {
-                    Text("Generate")
-                        .font(.system(size: 24, weight: .medium))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16)
-                                .stroke(Color.white, lineWidth: 3)
-                        )
-                }
-                .padding(.horizontal, 40)
-
-                // Clear Results button
+                // REM: HIG review 2026-12-06. Clear Results was bare text under 44 pt tall; now
+                // it gets a full 44 pt tap area and full-white text for contrast.
                 Button(action: clearResults) {
                     Text("Clear Results")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundColor(.white.opacity(0.7))
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .padding(.bottom, 20)
+                .buttonStyle(.borderless)
+                .padding(.horizontal, 32)
+                .padding(.bottom, 4)
             }
+            .frame(maxWidth: Theme.maxContentWidth)
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -122,29 +114,32 @@ struct DiceBagView: View {
     @ViewBuilder
     private func dieRow(index: Int) -> some View {
         HStack(spacing: 12) {
-            // Toggle
-            Toggle("", isOn: $toggles[index])
+            // REM: HIG review 2026-12-06. Every control gets a short spoken name for VoiceOver
+            // (three words max, his 11-04 rule): "Roll die 1", "Die 1 maximum".
+            Toggle("Roll die \(index + 1)", isOn: $toggles[index])
                 .labelsHidden()
-                .frame(width: 50)
+                .frame(width: 64, alignment: .leading)
 
             // Result
             Text(getResult(index) == 0 ? "?" : "\(getResult(index))")
-                .font(.system(size: 28, weight: .bold, design: .rounded))
-                .foregroundColor(getResult(index) == 0 ? .white.opacity(0.5) : .white)
+                .font(.system(size: resultSize, weight: .bold, design: .rounded))
+                .foregroundStyle(.white.opacity(getResult(index) == 0 ? 0.8 : 1))
                 .frame(maxWidth: .infinity)
+                .accessibilityLabel(getResult(index) == 0 ? "Die \(index + 1), no result" : "Die \(index + 1), \(getResult(index))")
 
-            // Max input
-            TextField("", text: maxTextBinding(index))
-                .font(.system(size: 22, weight: .medium))
-                .foregroundColor(.black)
-                .frame(width: 70)
-                .padding(8)
-                .background(Color(white: 0.75))
-                .cornerRadius(8)
+            // Max input — "6" hint when empty
+            TextField("Die \(index + 1) maximum", text: maxTextBinding(index), prompt: Text("6").foregroundStyle(.black.opacity(0.5)))
+                .font(.title2.weight(.medium))
+                .foregroundStyle(.black)
+                .multilineTextAlignment(.center)
+                .frame(width: 76)
+                .padding(.vertical, 8)
+                .padding(.horizontal, 8)
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: 8))
                 .keyboardType(.numberPad)
                 .focused($focusedField, equals: index)
-                .multilineTextAlignment(.center)
-                .onChange(of: getMaxText(index)) { newValue in
+                .accessibilityLabel("Die \(index + 1) maximum")
+                .onChange(of: getMaxText(index)) { _, newValue in
                     let filtered = newValue.filter { $0.isNumber }
                     if filtered != newValue {
                         setMaxText(index, filtered)
@@ -159,7 +154,7 @@ struct DiceBagView: View {
                     }
                 }
         }
-        .padding(.vertical, 2)
+        .frame(minHeight: 44)
     }
 
     // MARK: - Actions
