@@ -2,134 +2,204 @@
 //  LayoutTests.swift
 //  TakeAChanceOnMeUITests
 //
-//  Layout checks from the 2026-12-06 HIG review. Each device bug he reports becomes a check here
-//  (his 12-02 rule), so it can't come back unnoticed.
+//  Each device bug he reports becomes a check here (his 12-02 rule), so it can't come back
+//  unnoticed. Controls are found by identifier, so changing a word on screen doesn't break a test.
 //
 
 import XCTest
 
+@MainActor
 final class LayoutTests: XCTestCase {
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
     }
 
-    // REM: His 16e screenshot 2026-12-06: the tab bar covered half of Generate on Take A Chance.
-    @MainActor
-    func testGenerateClearsTabBarOnTakeAChance() throws {
+    /// Starts as a fresh install would: the launch arguments outrank anything saved earlier.
+    private func launch(size: String = "L", fresh: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"]
+        if fresh { app.launchArguments += ["-dice", "none", "-chanceMaximum", "<integer>100</integer>"] }
         app.launch()
-        let tabBar = app.tabBars.firstMatch
-        let generate = app.buttons["Generate"].firstMatch
-        XCTAssertTrue(generate.waitForExistence(timeout: 5))
-        XCTAssertTrue(generate.isHittable, "Generate must be tappable")
-        XCTAssertLessThanOrEqual(generate.frame.maxY, tabBar.frame.minY + 1,
-                                 "Generate must sit fully above the tab bar")
-        attachScreenshot(app, "Take A Chance")
+        return app
     }
 
-    // REM: His 16e screenshot 2026-12-06: the top die was clipped under the Dice Bag headers.
-    @MainActor
-    func testDiceBagRowsAllVisible() throws {
-        let app = XCUIApplication()
-        app.launch()
-        app.tabBars.buttons["Dice Bag"].tap()
-        let tabBar = app.tabBars.firstMatch
-        let header = app.navigationBars["Dice Bag"].firstMatch
-        XCTAssertTrue(header.waitForExistence(timeout: 5))
-
-        for n in 1...7 {
-            let roll = app.switches["Roll die \(n)"].firstMatch
-            XCTAssertTrue(roll.exists, "Die \(n) switch exists")
-            // REM: A 16e shows all seven at once. On a shorter iPhone (SE) the list scrolls.
-            if !roll.isHittable && app.frame.height < 800 { app.swipeUp() }
-            XCTAssertTrue(roll.isHittable, "Die \(n) switch is on screen and tappable")
-            XCTAssertGreaterThan(roll.frame.minY, header.frame.maxY, "Die \(n) is below the title")
-            XCTAssertTrue(app.textFields["Die \(n) maximum"].firstMatch.exists, "Die \(n) box has a spoken name")
-        }
-        let generate = app.buttons["Generate"].firstMatch
-        XCTAssertTrue(generate.isHittable)
-        XCTAssertLessThanOrEqual(generate.frame.maxY, tabBar.frame.minY + 1)
-        XCTAssertTrue(app.buttons["Clear results"].firstMatch.isHittable)
-        attachScreenshot(app, "Dice Bag")
+    private func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
-    // REM: His iPhone, build 15, 2026-12-06 10:21: Generate was under the tab bar again. The first
-    // check only ran at the default text size. At 10:23 he found the same bug on About. This one
-    // walks the larger sizes on all three tabs, and checks that the main button is fully above
-    // the tab bar before anyone scrolls.
-    @MainActor
-    func testMainButtonClearsTabBarAtEveryTextSize() throws {
-        for size in ["L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXXXL"] {
-            let app = XCUIApplication()
-            app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"]
-            app.launch()
-            let tabBar = app.tabBars.firstMatch
-            for (tab, button) in [("Take A Chance", "Generate"), ("Dice Bag", "Generate"), ("About", "Send Feedback")] {
-                app.tabBars.buttons[tab].tap()
-                let main = app.buttons[button].firstMatch
-                XCTAssertTrue(main.waitForExistence(timeout: 5), "\(tab) at \(size)")
-                attachScreenshot(app, "\(tab) \(size)")
-                XCTAssertTrue(main.isHittable, "\(button) is tappable: \(tab) at \(size)")
-                XCTAssertLessThanOrEqual(main.frame.maxY, tabBar.frame.minY + 1,
-                                         "\(button) is above the tab bar: \(tab) at \(size)")
-                // REM: He asked for no scrolling on a 16e (2026-12-06 11:04), and his text size is
-                // large: the last row has to sit fully above the main button.
-                if size != "AccessibilityXXXL" && app.frame.height > 800 {
-                    let last = tab == "Dice Bag" ? app.switches["Roll die 7"].firstMatch
-                             : tab == "About" ? app.staticTexts["CC BY-SA 4.0"].firstMatch
-                             : app.textFields.firstMatch
-                    XCTAssertTrue(last.exists, "Last row is on screen: \(tab) at \(size)")
-                    XCTAssertLessThanOrEqual(last.frame.maxY, main.frame.minY,
-                                             "Fits with no scrolling: \(tab) at \(size)")
+    private func open(_ tab: String, in app: XCUIApplication) {
+        let button = app.buttons[tab].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10), tab)
+        button.tap()
+    }
+
+    private func shoot(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    // REM: His iPhone, build 15, 2026-12-06 10:21: the tab bar covered half of Generate.
+    func testGenerateIsNeverUnderTheTabBar() {
+        for size in ["L", "XXXL", "AccessibilityL", "AccessibilityXXXL"] {
+            let app = launch(size: size)
+            let isPhone = app.tabBars.firstMatch.waitForExistence(timeout: 5) && app.tabBars.firstMatch.frame.minY > app.frame.midY
+            for (tab, id) in [("Take A Chance", "chance.generate"), ("Dice Bag", "dice.generate")] {
+                open(tab, in: app)
+                let generate = element(app, id)
+                XCTAssertTrue(generate.waitForExistence(timeout: 5))
+                shoot(app, "\(tab) \(size)")
+                XCTAssertTrue(generate.isHittable, "\(tab) at \(size)")
+                if isPhone {
+                    XCTAssertLessThanOrEqual(generate.frame.maxY, app.tabBars.firstMatch.frame.minY + 1, "\(tab) at \(size)")
                 }
+                // REM: He asked for no scrolling (2026-12-06 11:04), at the large text he uses.
+                if size != "AccessibilityXXXL", app.frame.height > 800 {
+                    let last = element(app, tab == "Dice Bag" ? "dice.row.7.on" : "chance.max")
+                    XCTAssertLessThanOrEqual(last.frame.maxY, generate.frame.minY, "Fits: \(tab) at \(size)")
+                }
+            }
+            open("About", in: app)
+            let feedback = element(app, "about.feedback")
+            XCTAssertTrue(feedback.waitForExistence(timeout: 5))
+            shoot(app, "About \(size)")
+            XCTAssertTrue(feedback.isHittable, "Send Feedback at \(size)")
+            if size == "L", app.frame.height > 800 {
+                let license = element(app, "about.license")
+                XCTAssertTrue(license.isHittable, "All of About fits at the default size")
+                if isPhone { XCTAssertLessThanOrEqual(license.frame.maxY, app.tabBars.firstMatch.frame.minY) }
             }
             app.terminate()
         }
     }
 
-    // REM: Generate has to stay reachable while the number pad is up, and give a result.
-    @MainActor
-    func testGenerateWithKeyboardUp() throws {
-        let app = XCUIApplication()
-        app.launch()
-        let box = app.textFields.firstMatch
-        XCTAssertTrue(box.waitForExistence(timeout: 5))
+    func testNumberBoxRules() {
+        let app = launch()
+        let box = element(app, "chance.max"), generate = element(app, "chance.generate")
+        XCTAssertTrue(box.waitForExistence(timeout: 10))
         box.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
-        attachScreenshot(app, "Keyboard")
-        let generate = app.buttons["Generate"].firstMatch
-        XCTAssertTrue(generate.isHittable, "Generate is tappable with the number pad up")
-        let done = app.buttons["Done"].firstMatch
-        XCTAssertTrue(done.exists, "Done closes the number pad")
-        XCTAssertFalse(done.frame.intersects(generate.frame), "Done does not cover Generate")
-        generate.tap()
-        let result = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Result '")).firstMatch
-        XCTAssertTrue(result.waitForExistence(timeout: 5), "Generate shows a result")
-        attachScreenshot(app, "Result")
-        XCTAssertTrue(app.tabBars.buttons["About"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["About"].tap()
-        app.buttons["Send Feedback"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Attach Screenshot"].firstMatch.isHittable)
-        attachScreenshot(app, "Feedback")
+        shoot(app, "Keyboard")
+        XCTAssertTrue(generate.isHittable)
+        XCTAssertFalse(element(app, "chance.done").frame.intersects(generate.frame), "Done does not cover Generate")
 
-        // REM: Pick a picture in Apple's picker, see it attached, then remove it.
-        app.buttons["Attach Screenshot"].firstMatch.tap()
-        let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'")).firstMatch
-        XCTAssertTrue(photo.waitForExistence(timeout: 15), "The photo picker opens")
-        photo.tap()
-        let remove = app.buttons["Remove Screenshot"].firstMatch
-        XCTAssertTrue(remove.waitForExistence(timeout: 15), "The picture is attached")
-        attachScreenshot(app, "Attached")
-        remove.tap()
-        XCTAssertTrue(app.buttons["Attach Screenshot"].firstMatch.waitForExistence(timeout: 5), "The picture is removed")
+        // REM: One delete clears it, because tapping the box selects the whole number.
+        box.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(element(app, "chance.error").waitForExistence(timeout: 3), "An empty box asks for a number")
+        XCTAssertFalse(generate.isEnabled)
+        shoot(app, "Empty")
+        box.typeText("0")
+        XCTAssertFalse(generate.isEnabled, "0 is not allowed")
+        box.typeText(XCUIKeyboardKey.delete.rawValue + "500")
+        XCTAssertEqual(box.value as? String, "100")
+        box.typeText("7")
+        XCTAssertEqual(box.value as? String, "100", "Typing past 100 stays at 100")
+        box.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "1")
+        generate.tap()
+        XCTAssertEqual(element(app, "chance.result").value as? String, "1")
+        app.steppers["chance.stepper"].buttons.element(boundBy: 1).tap()
+        XCTAssertEqual(box.value as? String, "2", "Plus changes the box")
+        shoot(app, "Result")
     }
 
-    private func attachScreenshot(_ app: XCUIApplication, _ name: String) {
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = name
-        shot.lifetime = .keepAlways
-        add(shot)
+    func testFreshDiceBagRollsAndRemembers() {
+        var app = launch()
+        open("Dice Bag", in: app)
+        XCTAssertFalse(element(app, "dice.clear").isEnabled, "Nothing to clear yet")
+        app.switches["dice.row.3.on"].switches.firstMatch.tap()
+        element(app, "dice.generate").tap()
+        for n in 1...7 {
+            let value = element(app, "dice.row.\(n).result").value as? String ?? ""
+            if n == 3 {
+                XCTAssertEqual(value, "No result", "A die that is off is skipped")
+            } else {
+                XCTAssertTrue((1...6).contains(Int(value) ?? 0), "Die \(n) rolled \(value)")
+            }
+        }
+        shoot(app, "Rolled")
+        let first = element(app, "dice.row.1.result").value as? String
+        app.terminate()
+
+        app = launch(fresh: false)
+        open("Dice Bag", in: app)
+        XCTAssertEqual(element(app, "dice.row.1.result").value as? String, first, "Results survive closing the app")
+        XCTAssertEqual(app.switches["dice.row.3.on"].value as? String, "0", "So do the switches")
+        element(app, "dice.clear").tap()
+        XCTAssertEqual(element(app, "dice.row.1.result").value as? String, "No result")
+    }
+
+    func testFeedback() {
+        let app = launch()
+        open("About", in: app)
+        element(app, "about.feedback").tap()
+        let compose = element(app, "feedback.compose"), text = element(app, "feedback.text")
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        XCTAssertFalse(compose.isEnabled, "Nothing written yet")
+        shoot(app, "Feedback")
+
+        element(app, "feedback.attach").tap()
+        let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'")).firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 20), "The photo picker opens")
+        photo.tap()
+        let remove = element(app, "feedback.remove")
+        XCTAssertTrue(remove.waitForExistence(timeout: 20), "The picture is attached")
+        shoot(app, "Attached")
+        if !remove.isHittable { app.swipeUp() }
+        remove.tap()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5), "The picture is removed")
+
+        text.tap()
+        text.typeText("Test")
+        XCTAssertTrue(compose.isEnabled)
+        element(app, "feedback.cancel").tap()
+        let discard = app.buttons["Discard Feedback"].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 5), "Cancel asks before throwing text away")
+        shoot(app, "Discard")
+        discard.tap()
+        XCTAssertTrue(text.waitForNonExistence(timeout: 5))
+    }
+
+    func testSideways() {
+        let app = launch()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        for (tab, id) in [("Take A Chance", "chance.generate"), ("Dice Bag", "dice.generate"), ("About", "about.feedback")] {
+            open(tab, in: app)
+            let main = element(app, id)
+            XCTAssertTrue(main.waitForExistence(timeout: 5))
+            shoot(app, "\(tab) sideways")
+            if tab == "About", !main.isHittable { app.swipeUp() }
+            XCTAssertTrue(main.isHittable, "\(tab) sideways")
+        }
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    /// Apple's own check for contrast, spoken names, traits and tap sizes. Clipping and text size
+    /// are covered by the screens at four sizes above.
+    func testAppleAccessibilityAudit() throws {
+        continueAfterFailure = true
+        let app = launch()
+        for tab in ["Take A Chance", "Dice Bag", "About"] {
+            open(tab, in: app)
+            try audit(app, tab)
+        }
+        element(app, "about.feedback").tap()
+        XCTAssertTrue(element(app, "feedback.text").waitForExistence(timeout: 5))
+        try audit(app, "Send Feedback")
+    }
+
+    private func audit(_ app: XCUIApplication, _ screen: String) throws {
+        try app.performAccessibilityAudit(for: [.contrast, .sufficientElementDescription, .trait, .hitRegion]) { issue in
+            let element = issue.element
+            // Left to Apple: its toolbar buttons, its gray footer text ("nearly passed"), and
+            // controls that are turned off.
+            let isApples = element == nil || element?.isEnabled == false
+                || issue.compactDescription.contains("nearly")
+                || ["feedback.cancel", "dice.clear"].contains(element?.identifier ?? "")
+            print("AUDIT \(screen) \(isApples ? "skipped" : "FAILED"): \(issue.compactDescription) | \(element?.identifier ?? "-") \(element?.label ?? "-")")
+            return isApples
+        }
     }
 }

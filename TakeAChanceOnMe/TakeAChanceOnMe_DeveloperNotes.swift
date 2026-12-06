@@ -24,17 +24,15 @@
 // MARK: - DESCRIPTION
 // ============================================================================
 //
-//  Random number generator with gradient background.
-//  User enters a maximum number, app generates a random number between
-//  1 and that number. Simple, clean, intuitive.
+//  Picks a random number from 1 to a number you choose (100 at most), and rolls a bag of
+//  seven dice. Built only from Apple's standard parts (Michael, 2026-12-06: "dont do custom
+//  code is should comply with apples HIG").
 //
 //  Features:
-//    - Number pad input with "Done" toolbar button
-//    - Tap-to-dismiss keyboard
-//    - Gradient purple/blue background
-//    - Large formatted number display with commas
-//    - Range display: "Range: 1 to [number]"
-//    - DiceBagView (v2.0 feature)
+//    - Take A Chance: number box, plus and minus, Generate; remembers the number and result
+//    - Dice Bag: seven named dice, each with a switch, result and 1 to 100 sides; all saved
+//    - About: die, feedback with an optional screenshot, share, support, privacy, license
+//    - Light and Dark Mode, Dynamic Type, VoiceOver, Voice Control, iPhone sideways
 
 // ============================================================================
 // MARK: - FILE STRUCTURE
@@ -42,10 +40,16 @@
 //
 //  TakeAChanceOnMe/
 //    TakeAChanceOnMeApp.swift  — App entry point
-//    ContentView.swift         — Main number generator view
-//    DiceBagView.swift         — Dice bag feature (v2.0)
-//    Theme.swift               — shared gradient, colors, Generate button (2026-12-06)
-//    AboutView.swift / FeedbackView.swift — About tab and feedback mail
+//    ContentView.swift         — Take A Chance tab
+//    DiceBagView.swift         — Dice Bag tab
+//    AboutView.swift           — About tab
+//    FeedbackView.swift        — feedback form and Apple's mail screen
+//    Dice.swift                — number rules, the dice, saving, and the upgrade from 3.1 (18)
+//    ScreenStyle.swift         — shared screen settings, Generate button, number box
+//    AppInfo.swift             — name, version and links
+//    PrivacyInfo.xcprivacy     — Apple's privacy file
+//  TakeAChanceOnMeTests/       — number rules, rolls, saved dice
+//  TakeAChanceOnMeUITests/     — layout, behavior and Apple's accessibility audit
 
 // ============================================================================
 // MARK: - VERSION HISTORY
@@ -60,13 +64,15 @@
 //           Reduced App Store availability from 175 countries to US + Canada.
 //           Bug reported → fixed → submitted in under 12 hours.
 //  v2.0   — Added DiceBagView feature.
+//  v3.0   — iOS 27 is the floor.
+//  v3.1   — Rebuilt on Apple's standard screens; audit 2 (below).
 
 // ============================================================================
 // MARK: - ABOUT THIS APP
 // ============================================================================
 //
 //  TakeAChanceOnMe
-//  Version 2.0
+//  Version 3.1
 //
 //  Pick a number, take a chance.
 //
@@ -96,3 +102,7 @@
 //                Apple List for the Dice Bag, borderedProminent Generate, AccentColor from
 //                the icon, iPad column, field hints, Feedback placeholder overlay, and
 //                Generate no longer under the tab bar. LayoutTests added. (Claude Code)
+//
+//  2026 DEC 06 — Audit 2 (Grok's 64 items, 19 picks on the Amber Sheet). Michael picked all
+//                but 16 (Mac) and 18 (dark and tinted icons). Siri and Shortcuts dropped: by
+//                "usable by a chat bot" he meant accessibility. (Claude Code)
