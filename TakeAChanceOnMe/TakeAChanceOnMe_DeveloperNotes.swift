@@ -13,7 +13,7 @@
 //  Name:           TakeAChanceOnMe
 //  Bundle ID:      com.inkwell.TakeAChanceOnMe
 //  Platform:       iOS (iPhone + iPad)
-//  Version:        3.0.1
+//  Version:        3.1
 //  Apple ID:       6753626820
 //  Language:       Swift, SwiftUI
 //  GitHub:         fluhartyml/TakeAChanceOnMe (renamed from TakeAChanceOnMeV1.0.2 on 2026-12-06)
