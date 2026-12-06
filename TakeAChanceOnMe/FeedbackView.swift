@@ -7,6 +7,7 @@
 
 import SwiftUI
 import MessageUI
+import PhotosUI
 
 struct FeedbackView: View {
     let appName: String
@@ -15,6 +16,10 @@ struct FeedbackView: View {
     @State private var feedbackText = ""
     @State private var showingMailSheet = false
     @State private var showingMailUnavailable = false
+    @State private var pickedItem: PhotosPickerItem?
+    @State private var screenshot: UIImage?
+    @State private var isLoadingScreenshot = false
+    @State private var showingScreenshotFailed = false
 
     enum FeedbackType: String, CaseIterable {
         case bug = "Bug Report"
@@ -67,6 +72,27 @@ struct FeedbackView: View {
                         .lineLimit(6...)
                         .accessibilityLabel(feedbackType == .bug ? "Bug report" : "Feature request")
                 }
+
+                // REM: His word 2026-12-06: "send feedback should allow a screenshot attachment".
+                // Apple's PhotosPicker: no photo-library permission, the app only receives the
+                // one picture chosen. Optional, with a preview and a way to remove it.
+                Section {
+                    PhotosPicker(selection: $pickedItem, matching: .images) {
+                        Label(screenshot == nil ? "Attach Screenshot" : "Change Screenshot", systemImage: "photo")
+                    }
+                    if isLoadingScreenshot {
+                        ProgressView()
+                    }
+                    if let screenshot {
+                        Image(uiImage: screenshot)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxWidth: .infinity, maxHeight: 200)
+                            .accessibilityLabel("Attached screenshot")
+                        Button("Remove Screenshot", role: .destructive) { pickedItem = nil }
+                    }
+                }
+                .tint(.primary)
             }
             .navigationTitle("Send Feedback")
             .navigationBarTitleDisplayMode(.inline)
@@ -82,14 +108,22 @@ struct FeedbackView: View {
                             showingMailUnavailable = true
                         }
                     }
-                    .disabled(feedbackText.isEmpty)
+                    .disabled(feedbackText.isEmpty || isLoadingScreenshot)
                 }
+            }
+            .task(id: pickedItem) { await loadScreenshot() }
+            .alert("Couldn't Attach Screenshot", isPresented: $showingScreenshotFailed) {
+                Button("OK") { }
+            } message: {
+                Text("Try picking the picture again, or choose a different one.")
             }
             .sheet(isPresented: $showingMailSheet) {
                 MailComposeView(
                     subject: "\(appName) \(feedbackType.rawValue) — \(version)",
                     body: feedbackText + "\n\n" + deviceInfo,
-                    recipient: "michael.fluharty@mac.com"
+                    recipient: "michael.fluharty@mac.com",
+                    // REM: Re-encoding as JPEG leaves out the photo's location and camera details.
+                    attachment: screenshot?.jpegData(compressionQuality: 0.85)
                 )
             }
             .alert("Mail Not Available", isPresented: $showingMailUnavailable) {
@@ -99,12 +133,31 @@ struct FeedbackView: View {
             }
         }
     }
+
+    private func loadScreenshot() async {
+        screenshot = nil
+        guard let item = pickedItem else {
+            isLoadingScreenshot = false
+            return
+        }
+        isLoadingScreenshot = true
+        let data = try? await item.loadTransferable(type: Data.self)
+        // A newer pick cancels this one and takes over.
+        guard !Task.isCancelled else { return }
+        screenshot = data.flatMap { UIImage(data: $0) }
+        isLoadingScreenshot = false
+        if screenshot == nil {
+            pickedItem = nil
+            showingScreenshotFailed = true
+        }
+    }
 }
 
 struct MailComposeView: UIViewControllerRepresentable {
     let subject: String
     let body: String
     let recipient: String
+    var attachment: Data?
     @Environment(\.dismiss) private var dismiss
 
     func makeUIViewController(context: Context) -> MFMailComposeViewController {
@@ -112,6 +165,9 @@ struct MailComposeView: UIViewControllerRepresentable {
         vc.setToRecipients([recipient])
         vc.setSubject(subject)
         vc.setMessageBody(body, isHTML: false)
+        if let attachment {
+            vc.addAttachmentData(attachment, mimeType: "image/jpeg", fileName: "Screenshot.jpg")
+        }
         vc.mailComposeDelegate = context.coordinator
         return vc
     }

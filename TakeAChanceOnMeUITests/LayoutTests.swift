@@ -50,7 +50,7 @@ final class LayoutTests: XCTestCase {
         let generate = app.buttons["Generate"].firstMatch
         XCTAssertTrue(generate.isHittable)
         XCTAssertLessThanOrEqual(generate.frame.maxY, tabBar.frame.minY + 1)
-        XCTAssertTrue(app.buttons["Clear Results"].firstMatch.isHittable)
+        XCTAssertTrue(app.buttons["Clear results"].firstMatch.isHittable)
         attachScreenshot(app, "Dice Bag")
     }
 
@@ -60,7 +60,7 @@ final class LayoutTests: XCTestCase {
     // the tab bar before anyone scrolls.
     @MainActor
     func testMainButtonClearsTabBarAtEveryTextSize() throws {
-        for size in ["L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityXXXL"] {
+        for size in ["L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXXXL"] {
             let app = XCUIApplication()
             app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"]
             app.launch()
@@ -73,6 +73,16 @@ final class LayoutTests: XCTestCase {
                 XCTAssertTrue(main.isHittable, "\(button) is tappable: \(tab) at \(size)")
                 XCTAssertLessThanOrEqual(main.frame.maxY, tabBar.frame.minY + 1,
                                          "\(button) is above the tab bar: \(tab) at \(size)")
+                // REM: He asked for no scrolling on a 16e (2026-12-06 11:04), and his text size is
+                // large: the last row has to sit fully above the main button.
+                if size != "AccessibilityXXXL" && app.frame.height > 800 {
+                    let last = tab == "Dice Bag" ? app.switches["Roll die 7"].firstMatch
+                             : tab == "About" ? app.staticTexts["CC BY-SA 4.0"].firstMatch
+                             : app.textFields.firstMatch
+                    XCTAssertTrue(last.exists, "Last row is on screen: \(tab) at \(size)")
+                    XCTAssertLessThanOrEqual(last.frame.maxY, main.frame.minY,
+                                             "Fits with no scrolling: \(tab) at \(size)")
+                }
             }
             app.terminate()
         }
@@ -101,7 +111,19 @@ final class LayoutTests: XCTestCase {
         app.tabBars.buttons["About"].tap()
         app.buttons["Send Feedback"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Attach Screenshot"].firstMatch.isHittable)
         attachScreenshot(app, "Feedback")
+
+        // REM: Pick a picture in Apple's picker, see it attached, then remove it.
+        app.buttons["Attach Screenshot"].firstMatch.tap()
+        let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'")).firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 15), "The photo picker opens")
+        photo.tap()
+        let remove = app.buttons["Remove Screenshot"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 15), "The picture is attached")
+        attachScreenshot(app, "Attached")
+        remove.tap()
+        XCTAssertTrue(app.buttons["Attach Screenshot"].firstMatch.waitForExistence(timeout: 5), "The picture is removed")
     }
 
     private func attachScreenshot(_ app: XCUIApplication, _ name: String) {

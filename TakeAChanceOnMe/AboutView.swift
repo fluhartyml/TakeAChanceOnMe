@@ -20,15 +20,21 @@ struct AboutView: View {
         NavigationStack {
             List {
                 Section {
-                    Text("Take A Chance On Me")
-                        .font(.headline)
-                    Text("Pick a number, take a chance.")
-                    LabeledContent("Version", value: version)
+                    Group {
+                        Text("Take A Chance On Me")
+                            .font(.headline)
+                        Text("Pick a number, take a chance.")
+                        LabeledContent("Version", value: version)
+                    }
+                    .listRowInsets(.vertical, 6)
                 }
                 Section {
-                    Label("Michael Lee Fluharty", systemImage: "person.fill")
-                    Label("Engineered with Claude by Anthropic", systemImage: "cpu")
-                    Label("CC BY-SA 4.0", systemImage: "doc.text.fill")
+                    Group {
+                        Label("Michael Lee Fluharty", systemImage: "person.fill")
+                        Label("Engineered with Claude by Anthropic", systemImage: "cpu")
+                        Label("CC BY-SA 4.0", systemImage: "doc.text.fill")
+                    }
+                    .listRowInsets(.vertical, 6)
                 }
                 .listItemTint(.monochrome)
             }

@@ -61,7 +61,7 @@ struct ContentView: View {
                     .onTapGesture { isInputFocused = true }
                 } footer: {
                     Text("Enter any number up to 100.")
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.primary)
                 }
             }
             .scrollDismissesKeyboard(.interactively)

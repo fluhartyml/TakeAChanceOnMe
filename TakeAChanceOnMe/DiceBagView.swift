@@ -40,6 +40,7 @@ struct DiceBagView: View {
                 Section {
                     ForEach(0..<7, id: \.self) { index in
                         dieRow(index: index)
+                            .listRowInsets(.vertical, 4)
                     }
                 } header: {
                     HStack {
@@ -49,7 +50,7 @@ struct DiceBagView: View {
                     }
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .accessibilityHidden(true)
                 }
             }
@@ -65,7 +66,8 @@ struct DiceBagView: View {
                     }
                 } else {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Clear Results", action: clearResults)
+                        Button("Clear", action: clearResults)
+                            .accessibilityLabel("Clear results")
                     }
                 }
             }
@@ -82,12 +84,17 @@ struct DiceBagView: View {
         HStack {
             // REM: Every control gets a short spoken name for VoiceOver (three words max, his
             // 11-04 rule): "Roll die 1", "Die 1 maximum".
-            Toggle("Roll die \(index + 1)", isOn: $toggles[index])
-                .labelsHidden()
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack {
+                Image(systemName: "\(index + 1).circle")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Toggle("Roll die \(index + 1)", isOn: $toggles[index])
+                    .labelsHidden()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Text(getResult(index) == 0 ? "?" : "\(getResult(index))")
-                .font(.title2.bold())
+                .font(.body.bold())
                 .foregroundStyle(getResult(index) == 0 ? .secondary : .primary)
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(getResult(index) == 0 ? "Die \(index + 1), no result" : "Die \(index + 1), \(getResult(index))")

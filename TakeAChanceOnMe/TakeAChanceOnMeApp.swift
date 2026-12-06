@@ -16,7 +16,6 @@ struct TakeAChanceOnMeApp: App {
                 Tab("Dice Bag", systemImage: "bag.fill") { DiceBagView() }
                 Tab("About", systemImage: "info.circle.fill") { AboutView() }
             }
-            .preferredColorScheme(.dark)
         }
     }
 }

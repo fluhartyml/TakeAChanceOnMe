@@ -7,38 +7,23 @@
 
 import SwiftUI
 
-// REM: HIG review 2026-12-06, his pick "all now". The old gradient (0.6,0.7,1.0 → 0.8,0.6,1.0)
-// put white text at about 2:1 contrast; Apple's minimum is 4.5:1. These two colors keep the
-// same blue-to-violet look but measure about 6.2:1 and 6.5:1 against white.
-// REM: With Increase Contrast on, the gradient darkens further (≈ 9:1).
-// REM: The gradient is the app's look and it is a dark background, so the app uses Apple's dark
-// appearance everywhere (TakeAChanceOnMeApp). Titles, rows and the tab bar then get their
-// readable colors from the system instead of from hand-picked ones.
-enum Theme {
-    static func gradient(_ contrast: ColorSchemeContrast) -> LinearGradient {
-        let k = contrast == .increased ? 0.7 : 1.0
-        return LinearGradient(
-            colors: [
-                Color(red: 0.26 * k, green: 0.33 * k, blue: 0.80 * k),
-                Color(red: 0.45 * k, green: 0.24 * k, blue: 0.78 * k)
-            ],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
+// REM: His question 2026-12-06 11:13: "why doesnt light mode dark mode change the black
+// background?" The app was locked to dark. Now it follows the setting: the app's original pale
+// gradient in Light Mode, the deep one in Dark Mode. Text, rows and buttons use system colors,
+// which read on both.
+/// The gradient behind each tab, the app's only look of its own.
+struct ThemeBackground: View {
+    @Environment(\.colorScheme) private var scheme
+
+    private var colors: [Color] {
+        scheme == .dark
+            ? [Color(red: 0.26, green: 0.33, blue: 0.80), Color(red: 0.45, green: 0.24, blue: 0.78)]
+            : [Color(red: 0.6, green: 0.7, blue: 1.0), Color(red: 0.8, green: 0.6, blue: 1.0)]
     }
 
-    /// Text on a white Generate button: the gradient's own deep violet.
-    static let onWhite = Color(red: 0.24, green: 0.16, blue: 0.52)
-
-    /// Widest the main button grows on iPad.
-    static let maxContentWidth: CGFloat = 560
-}
-
-/// The full-screen gradient behind each tab.
-struct ThemeBackground: View {
-    @Environment(\.colorSchemeContrast) private var contrast
     var body: some View {
-        Theme.gradient(contrast).ignoresSafeArea()
+        LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+            .ignoresSafeArea()
     }
 }
 
@@ -46,7 +31,14 @@ extension View {
     // REM: His word 2026-12-06: "dont do custom code is should comply with apples HIG". Every
     // screen is Apple's NavigationStack + Form or List. The gradient is the only look added.
     func themedScreen() -> some View {
+        // REM: He asked for Dice Bag and About to fit with no scrolling (2026-12-06 11:04, via
+        // Grok), at the large text size he uses. Inline titles and compact spacing make the
+        // room; the page still scrolls when the text is too large to fit.
         scrollContentBackground(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+            .listSectionSpacing(.compact)
+            .contentMargins(.top, 8, for: .scrollContent)
+            .navigationBarTitleDisplayMode(.inline)
             .background { ThemeBackground() }
     }
 
@@ -58,14 +50,15 @@ extension View {
             Button(action: action) {
                 Text(title)
                     .font(.headline)
-                    .foregroundStyle(Theme.onWhite)
+                    .foregroundStyle(Color(.systemBackground))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .controlSize(.extraLarge)
-            .tint(.white)
-            .frame(maxWidth: Theme.maxContentWidth)
-            .padding()
+            .controlSize(.large)
+            .tint(.primary)
+            .frame(maxWidth: 560)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
         }
     }
 }
