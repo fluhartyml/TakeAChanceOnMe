@@ -34,73 +34,39 @@ struct DiceBagView: View {
 
     @FocusState private var focusedField: Int?
 
-    // REM: HIG review 2026-12-06. Result digits scale with the text-size setting.
-    @ScaledMetric(relativeTo: .title) private var resultSize: CGFloat = 28
-
     var body: some View {
-        ZStack {
-            ThemeBackground()
-                .onTapGesture { focusedField = nil }
-
-            VStack(spacing: 8) {
-                Text("Dice Bag")
-                    .font(.largeTitle.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.top, 12)
-
-                // Column headers
-                HStack(spacing: 12) {
-                    Text("Roll").frame(width: 64)
-                    Text("Result").frame(maxWidth: .infinity)
-                    Text("Max").frame(width: 92)
-                }
-                .font(.headline)
-                .foregroundStyle(.white)
-                .padding(.horizontal, 20)
-                .accessibilityHidden(true)
-
-                // REM: HIG review 2026-12-06. The homemade ScrollView + VStack clipped the top die
-                // under the headers (he spotted it on the 16e). Apple's List with its background
-                // hidden keeps the gradient, sizes the rows itself, and only scrolls when the
-                // rows really don't fit (large text sizes), never by a few points.
-                List {
+        NavigationStack {
+            List {
+                Section {
                     ForEach(0..<7, id: \.self) { index in
                         dieRow(index: index)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 3, leading: 20, bottom: 3, trailing: 20))
                     }
+                } header: {
+                    HStack {
+                        Text("Roll").frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Result").frame(maxWidth: .infinity)
+                        Text("Max").frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .foregroundStyle(.white)
+                    .accessibilityHidden(true)
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .scrollBounceBehavior(.basedOnSize)
-                .scrollDismissesKeyboard(.interactively)
-                .environment(\.defaultMinListRowHeight, 44)
-
-                GenerateButton(action: generate)
-                    .padding(.horizontal, 32)
-
-                // REM: HIG review 2026-12-06. Clear Results was bare text under 44 pt tall; now
-                // it gets a full 44 pt tap area and full-white text for contrast.
-                Button(action: clearResults) {
-                    Text("Clear Results")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .padding(.horizontal, 32)
-                .padding(.bottom, 4)
             }
-            .frame(maxWidth: Theme.maxContentWidth)
-        }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") {
-                    focusedField = nil
+            .scrollDismissesKeyboard(.interactively)
+            .themedScreen()
+            .mainButton("Generate", action: generate)
+            .navigationTitle("Dice Bag")
+            .toolbar {
+                // REM: While a box is being edited, Done takes Clear Results' place.
+                if focusedField != nil {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { focusedField = nil }
+                    }
+                } else {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Clear Results", action: clearResults)
+                    }
                 }
             }
         }
@@ -113,29 +79,22 @@ struct DiceBagView: View {
 
     @ViewBuilder
     private func dieRow(index: Int) -> some View {
-        HStack(spacing: 12) {
-            // REM: HIG review 2026-12-06. Every control gets a short spoken name for VoiceOver
-            // (three words max, his 11-04 rule): "Roll die 1", "Die 1 maximum".
+        HStack {
+            // REM: Every control gets a short spoken name for VoiceOver (three words max, his
+            // 11-04 rule): "Roll die 1", "Die 1 maximum".
             Toggle("Roll die \(index + 1)", isOn: $toggles[index])
                 .labelsHidden()
-                .frame(width: 64, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-            // Result
             Text(getResult(index) == 0 ? "?" : "\(getResult(index))")
-                .font(.system(size: resultSize, weight: .bold, design: .rounded))
-                .foregroundStyle(.white.opacity(getResult(index) == 0 ? 0.8 : 1))
+                .font(.title2.bold())
+                .foregroundStyle(getResult(index) == 0 ? .secondary : .primary)
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(getResult(index) == 0 ? "Die \(index + 1), no result" : "Die \(index + 1), \(getResult(index))")
 
-            // Max input — "6" hint when empty
-            TextField("Die \(index + 1) maximum", text: maxTextBinding(index), prompt: Text("6").foregroundStyle(.black.opacity(0.5)))
-                .font(.title2.weight(.medium))
-                .foregroundStyle(.black)
-                .multilineTextAlignment(.center)
-                .frame(width: 76)
-                .padding(.vertical, 8)
-                .padding(.horizontal, 8)
-                .background(Theme.field, in: RoundedRectangle(cornerRadius: 8))
+            TextField("Die \(index + 1) maximum", text: maxTextBinding(index), prompt: Text("6"))
+                .multilineTextAlignment(.trailing)
+                .frame(maxWidth: .infinity)
                 .keyboardType(.numberPad)
                 .focused($focusedField, equals: index)
                 .accessibilityLabel("Die \(index + 1) maximum")
@@ -154,7 +113,6 @@ struct DiceBagView: View {
                     }
                 }
         }
-        .frame(minHeight: 44)
     }
 
     // MARK: - Actions

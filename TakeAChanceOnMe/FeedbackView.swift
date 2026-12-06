@@ -52,76 +52,37 @@ struct FeedbackView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                // REM: HIG review 2026-12-06 — shared higher-contrast gradient (Theme.swift).
-                ThemeBackground()
-
-                ScrollView {
-                    VStack(spacing: 20) {
-                        Picker("Feedback Type", selection: $feedbackType) {
-                            ForEach(FeedbackType.allCases, id: \.self) { type in
-                                Text(type.rawValue).tag(type)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-
-                        // REM: HIG review 2026-12-06. The hint used to sit on the box by a -190 pt
-                        // nudge, which drifts at other text sizes. Now it is an overlay pinned to the
-                        // box's top-left corner, so it moves with the box at any size.
-                        TextEditor(text: $feedbackText)
-                            .font(.body.monospaced())
-                            .frame(minHeight: 200)
-                            .scrollContentBackground(.hidden)
-                            .foregroundStyle(.white)
-                            .accessibilityLabel(feedbackType == .bug ? "Bug report" : "Feature request")
-                            .overlay(alignment: .topLeading) {
-                                if feedbackText.isEmpty {
-                                    Text(feedbackType == .bug
-                                         ? "Describe what happened and what you expected..."
-                                         : "Describe the feature you'd like to see...")
-                                        .font(.body.monospaced())
-                                        .foregroundStyle(.white.opacity(0.75))
-                                        .padding(.top, 8)
-                                        .padding(.leading, 5)
-                                        .allowsHitTesting(false)
-                                        .accessibilityHidden(true)
-                                }
-                            }
-                            .padding(12)
-                            .background(.ultraThinMaterial)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
-
-                        Button {
-                            if MFMailComposeViewController.canSendMail() {
-                                showingMailSheet = true
-                            } else {
-                                showingMailUnavailable = true
-                            }
-                        } label: {
-                            HStack {
-                                Image(systemName: "paperplane.fill")
-                                    .font(.body)
-                                    .accessibilityHidden(true)
-                                Text("Send")
-                                    .font(.body.weight(.semibold).monospaced())
-                            }
-                            .foregroundStyle(Theme.onWhite)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.roundedRectangle(radius: 10))
-                        .controlSize(.large)
-                        .tint(.white)
-                        .disabled(feedbackText.isEmpty)
+            Form {
+                Picker("Feedback Type", selection: $feedbackType) {
+                    ForEach(FeedbackType.allCases, id: \.self) { type in
+                        Text(type.rawValue).tag(type)
                     }
-                    .padding(16)
+                }
+
+                Section {
+                    TextField(feedbackType == .bug
+                              ? "Describe what happened and what you expected..."
+                              : "Describe the feature you'd like to see...",
+                              text: $feedbackText, axis: .vertical)
+                        .lineLimit(6...)
+                        .accessibilityLabel(feedbackType == .bug ? "Bug report" : "Feature request")
                 }
             }
             .navigationTitle("Send Feedback")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Send") {
+                        if MFMailComposeViewController.canSendMail() {
+                            showingMailSheet = true
+                        } else {
+                            showingMailUnavailable = true
+                        }
+                    }
+                    .disabled(feedbackText.isEmpty)
                 }
             }
             .sheet(isPresented: $showingMailSheet) {
