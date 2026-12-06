@@ -57,8 +57,8 @@ final class LayoutTests: XCTestCase {
                     XCTAssertLessThanOrEqual(generate.frame.maxY, app.tabBars.firstMatch.frame.minY + 1, "\(tab) at \(size)")
                 }
                 // REM: He asked for no scrolling (2026-12-06 11:04), at the large text he uses.
-                if size != "AccessibilityXXXL", app.frame.height > 800 {
-                    let last = element(app, tab == "Dice Bag" ? "dice.row.7.on" : "chance.max")
+                if size != "AccessibilityXXXL" {
+                    let last = element(app, tab == "Dice Bag" ? "dice.row.7.on" : "chance.stepper")
                     XCTAssertLessThanOrEqual(last.frame.maxY, generate.frame.minY, "Fits: \(tab) at \(size)")
                 }
             }
@@ -67,10 +67,11 @@ final class LayoutTests: XCTestCase {
             XCTAssertTrue(feedback.waitForExistence(timeout: 5))
             shoot(app, "About \(size)")
             XCTAssertTrue(feedback.isHittable, "Send Feedback at \(size)")
-            if size == "L", app.frame.height > 800 {
-                let license = element(app, "about.license")
-                XCTAssertTrue(license.isHittable, "All of About fits at the default size")
-                if isPhone { XCTAssertLessThanOrEqual(license.frame.maxY, app.tabBars.firstMatch.frame.minY) }
+            // REM: His word 2026-12-06: "you shouldnt really need to scroll in take a chance on me".
+            if size != "AccessibilityXXXL" {
+                let credits = element(app, "about.credits")
+                XCTAssertTrue(credits.isHittable, "All of About fits at \(size)")
+                if isPhone { XCTAssertLessThanOrEqual(credits.frame.maxY, app.tabBars.firstMatch.frame.minY, "About at \(size)") }
             }
             app.terminate()
         }
@@ -100,6 +101,7 @@ final class LayoutTests: XCTestCase {
         box.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "1")
         generate.tap()
         XCTAssertEqual(element(app, "chance.result").value as? String, "1")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Generate closes the number pad")
         app.steppers["chance.stepper"].buttons.element(boundBy: 1).tap()
         XCTAssertEqual(box.value as? String, "2", "Plus changes the box")
         shoot(app, "Result")
@@ -110,7 +112,12 @@ final class LayoutTests: XCTestCase {
         open("Dice Bag", in: app)
         XCTAssertFalse(element(app, "dice.clear").isEnabled, "Nothing to clear yet")
         app.switches["dice.row.3.on"].switches.firstMatch.tap()
+        element(app, "dice.row.2.sides").tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        element(app, "dice.row.2.sides").typeText("4")
+        XCTAssertEqual(element(app, "dice.row.2.sides").value as? String, "4", "A new digit replaces the old number")
         element(app, "dice.generate").tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Generate closes the number pad")
         for n in 1...7 {
             let value = element(app, "dice.row.\(n).result").value as? String ?? ""
             if n == 3 {
@@ -140,20 +147,23 @@ final class LayoutTests: XCTestCase {
         XCTAssertFalse(compose.isEnabled, "Nothing written yet")
         shoot(app, "Feedback")
 
+        text.tap()
+        text.typeText("Test")
+        XCTAssertTrue(compose.isEnabled)
+        // Text in the form also keeps a swipe from closing it.
+        if !element(app, "feedback.attach").isHittable { app.swipeUp() }
         element(app, "feedback.attach").tap()
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 20), "The photo picker opens")
         photo.tap()
         let remove = element(app, "feedback.remove")
         XCTAssertTrue(remove.waitForExistence(timeout: 20), "The picture is attached")
+        _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 5)
         shoot(app, "Attached")
-        if !remove.isHittable { app.swipeUp() }
+        XCTAssertTrue(remove.isHittable, "Remove needs no scrolling")
         remove.tap()
         XCTAssertTrue(remove.waitForNonExistence(timeout: 5), "The picture is removed")
 
-        text.tap()
-        text.typeText("Test")
-        XCTAssertTrue(compose.isEnabled)
         element(app, "feedback.cancel").tap()
         let discard = app.buttons["Discard Feedback"].firstMatch
         XCTAssertTrue(discard.waitForExistence(timeout: 5), "Cancel asks before throwing text away")

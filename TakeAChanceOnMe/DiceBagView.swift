@@ -11,6 +11,7 @@ struct DiceBagView: View {
     @State private var dice = DiceStore.load()
     @State private var rollCount = 0
     @FocusState private var editing: Die.ID?
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var problem: String? {
         if let die = dice.first(where: { $0.isOn && !$0.isReady }) {
@@ -33,7 +34,9 @@ struct DiceBagView: View {
                             .foregroundStyle(.red)
                             .accessibilityIdentifier("dice.error")
                     } else {
-                        Text("Turn a die off to skip it. The box is its number of sides.")
+                        Text(textSize.isAccessibilitySize
+                             ? "Box: number of sides"
+                             : "Turn a die off to skip it. The box is its number of sides.")
                     }
                 }
             }

@@ -16,6 +16,7 @@ struct TakeAChanceOnMeApp: App {
                 Tab("Dice Bag", systemImage: "bag") { DiceBagView() }
                 Tab("About", systemImage: "info.circle") { AboutView() }
             }
+            .selectsNumberWhenEditing()
         }
     }
 }

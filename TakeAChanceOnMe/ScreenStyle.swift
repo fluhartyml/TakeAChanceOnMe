@@ -43,12 +43,24 @@ extension View {
     }
 }
 
+extension View {
+    // REM: A tap on the left of a number box put the cursor in front of the number, where delete
+    // does nothing. Selecting it all means the next digit replaces it.
+    // REM: This listens for editing to begin instead of keeping a second FocusState in the box.
+    // With two, the number pad sometimes stayed up after Generate.
+    func selectsNumberWhenEditing() -> some View {
+        onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
+            guard let field = note.object as? UITextField else { return }
+            DispatchQueue.main.async { field.selectAll(nil) }
+        }
+    }
+}
+
 /// A box for a whole number from 1 to 100.
 struct NumberField: View {
     let title: String
     @Binding var number: Int?
     @State private var text: String
-    @FocusState private var isFocused: Bool
 
     init(title: String, number: Binding<Int?>) {
         self.title = title
@@ -71,16 +83,6 @@ struct NumberField: View {
             .textFieldStyle(.roundedBorder)
             .multilineTextAlignment(.trailing)
             .keyboardType(.numberPad)
-            .focused($isFocused)
-            .onChange(of: isFocused) { _, focused in
-                guard focused else { return }
-                // REM: A tap on the left of the box put the cursor in front of the number, where
-                // delete does nothing. Selecting it all means the next digit replaces it.
-                Task {
-                    try? await Task.sleep(for: .milliseconds(50))
-                    UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
-                }
-            }
             .accessibilityLabel(title)
             .accessibilityHint("Enter a whole number from 1 to 100")
     }

@@ -17,10 +17,12 @@ struct FeedbackView: View {
     @State private var showingMail = false
     @State private var showingNoMailApp = false
     @State private var showingDiscard = false
+    @State private var showingPicker = false
     @State private var pickedItem: PhotosPickerItem?
     @State private var screenshot: UIImage?
     @State private var isLoadingScreenshot = false
     @State private var showingScreenshotFailed = false
+    @FocusState private var isTyping: Bool
 
     private let canAttach = MFMailComposeViewController.canSendMail()
 
@@ -64,7 +66,8 @@ struct FeedbackView: View {
                     .accessibilityIdentifier("feedback.type")
 
                     TextField("Feedback details", text: $details, prompt: Text(kind.prompt), axis: .vertical)
-                        .lineLimit(6...)
+                        .lineLimit(3...8)
+                        .focused($isTyping)
                         .accessibilityLabel("Feedback details")
                         .accessibilityHint(kind.prompt)
                         .accessibilityIdentifier("feedback.text")
@@ -76,39 +79,50 @@ struct FeedbackView: View {
                 // Apple's PhotosPicker needs no photo-library permission: the app only receives
                 // the one picture chosen.
                 Section {
-                    let attachTitle = screenshot == nil ? "Attach Screenshot" : "Change Screenshot"
-                    PhotosPicker(selection: $pickedItem, matching: .images) {
-                        Label(attachTitle, systemImage: "photo")
+                    Button(screenshot == nil ? "Attach Screenshot" : "Change Screenshot", systemImage: "photo") {
+                        // Put the keyboard away first, or it comes back over the picture.
+                        isTyping = false
+                        showingPicker = true
                     }
                     .accessibilityIdentifier("feedback.attach")
                     if isLoadingScreenshot {
                         ProgressView("Loading screenshot")
                     }
                     if let screenshot {
-                        Image(uiImage: screenshot)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(maxWidth: .infinity, maxHeight: 200)
-                            .accessibilityLabel("Attached screenshot")
+                        // REM: A small picture with Remove beside it, so the form fits without
+                        // scrolling, on iPhone Duo too.
+                        HStack {
+                            Image(uiImage: screenshot)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(maxWidth: 96, maxHeight: 64)
+                                .accessibilityLabel("Attached screenshot")
+                            Spacer()
+                            Button("Remove", role: .destructive) {
+                                pickedItem = nil
+                                AccessibilityNotification.Announcement("Screenshot removed").post()
+                            }
+                            .buttonStyle(.bordered)
+                            .accessibilityLabel("Remove screenshot")
+                            .accessibilityIdentifier("feedback.remove")
+                        }
                         if !canAttach {
                             let picture = Image(uiImage: screenshot)
                             ShareLink("Share Screenshot", item: picture, preview: SharePreview("Screenshot", image: picture))
                                 .accessibilityIdentifier("feedback.share")
                         }
-                        Button("Remove Screenshot", systemImage: "trash", role: .destructive) {
-                            pickedItem = nil
-                            AccessibilityNotification.Announcement("Screenshot removed").post()
-                        }
-                        .accessibilityIdentifier("feedback.remove")
                     }
                 } footer: {
                     if screenshot != nil, !canAttach {
-                        Text("Apple's Mail isn't set up, so the screenshot can't be attached for you. Use Share Screenshot to send it.")
+                        Text("Apple's Mail isn't set up, so send the picture with Share Screenshot.")
                     }
                 }
             }
+            // REM: On iPhone Duo the keyboard covers the screenshot buttons, and a multi-line box has
+            // no Done key. Scrolling the form puts the keyboard away.
+            .scrollDismissesKeyboard(.immediately)
+            .compactScreen()
             .navigationTitle("Send Feedback")
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
@@ -128,6 +142,7 @@ struct FeedbackView: View {
                 }
             }
             .interactiveDismissDisabled(hasDraft)
+            .photosPicker(isPresented: $showingPicker, selection: $pickedItem, matching: .images)
             .task(id: pickedItem) { await loadScreenshot() }
             .alert("Couldn't Attach Screenshot", isPresented: $showingScreenshotFailed) {
                 Button("OK") { }
