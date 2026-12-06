@@ -13,11 +13,11 @@
 //  Name:           TakeAChanceOnMe
 //  Bundle ID:      com.inkwell.TakeAChanceOnMe
 //  Platform:       iOS (iPhone + iPad)
-//  Version:        2.0
+//  Version:        3.0
 //  Apple ID:       6753626820
 //  Language:       Swift, SwiftUI
-//  GitHub:         fluhartyml/TakeAChanceOnMeV1.0.2
-//  Location:       /Users/michaelfluharty/Developer/TakeAChanceOnMeV1.0.2/
+//  GitHub:         fluhartyml/TakeAChanceOnMe (renamed from TakeAChanceOnMeV1.0.2 on 2026-12-06)
+//  Location:       ~/Developer.complex/Working Xcode/TakeAChanceOnMe/ (cloned from main 2026-12-06)
 //  App Store:      US + Canada only
 
 // ============================================================================
@@ -44,6 +44,8 @@
 //    TakeAChanceOnMeApp.swift  — App entry point
 //    ContentView.swift         — Main number generator view
 //    DiceBagView.swift         — Dice bag feature (v2.0)
+//    Theme.swift               — shared gradient, colors, Generate button (2026-12-06)
+//    AboutView.swift / FeedbackView.swift — About tab and feedback mail
 
 // ============================================================================
 // MARK: - VERSION HISTORY
@@ -89,3 +91,8 @@
 //  2026 MAR 18 — Developer notes file created with version history,
 //                About This App section, and CC BY-SA 4.0 license. (Claude Code)
 //
+//  2026 DEC 06 — HIG review (Grok audit + Claude, Amber Sheet in the CIC), all 11 items
+//                picked Now by Michael: contrast, Dynamic Type, VoiceOver, 44 pt targets,
+//                Apple List for the Dice Bag, borderedProminent Generate, AccentColor from
+//                the icon, iPad column, field hints, Feedback placeholder overlay, and
+//                Generate no longer under the tab bar. LayoutTests added. (Claude Code)
