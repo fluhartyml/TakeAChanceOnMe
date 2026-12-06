@@ -9,41 +9,61 @@ import SwiftUI
 
 struct AboutView: View {
     @State private var showingFeedback = false
-
-    private var version: String {
-        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
-        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
-        return "v\(v) (\(b))"
-    }
+    @ScaledMetric(relativeTo: .largeTitle) private var dieSize: CGFloat = 64
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Group {
-                        Text("Take A Chance On Me")
+                    // REM: His question, 2026-12-06: "whered the die glyph go?" It is back.
+                    VStack(spacing: 4) {
+                        Image(systemName: "die.face.6.fill")
+                            .font(.system(size: dieSize))
+                            .foregroundStyle(.tint)
+                            .accessibilityHidden(true)
+                        Text(AppInfo.name)
                             .font(.headline)
                         Text("Pick a number, take a chance.")
-                        LabeledContent("Version", value: version)
+                            .font(.subheadline)
                     }
-                    .listRowInsets(.vertical, 6)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(.vertical, 0)
                 }
+
                 Section {
-                    Group {
-                        Label("Michael Lee Fluharty", systemImage: "person.fill")
-                        Label("Engineered with Claude by Anthropic", systemImage: "cpu")
-                        Label("CC BY-SA 4.0", systemImage: "doc.text.fill")
-                    }
-                    .listRowInsets(.vertical, 6)
+                    Button("Send Feedback", systemImage: "envelope") { showingFeedback = true }
+                        .accessibilityIdentifier("about.feedback")
+                    ShareLink("Share This App", item: AppInfo.store)
+                        .accessibilityIdentifier("about.share")
+                    Link(destination: AppInfo.support) { Label("Support", systemImage: "questionmark.circle") }
+                        .accessibilityIdentifier("about.support")
+                    Link(destination: AppInfo.privacy) { Label("Privacy Policy", systemImage: "hand.raised") }
+                        .accessibilityIdentifier("about.privacy")
                 }
-                .listItemTint(.monochrome)
+
+                Section {
+                    LabeledContent("Version", value: "\(AppInfo.version) (\(AppInfo.build))")
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Version")
+                        .accessibilityValue("\(AppInfo.version), build \(AppInfo.build)")
+                        .accessibilityIdentifier("about.version")
+                    LabeledContent("Created by", value: "Michael Lee Fluharty")
+                    LabeledContent("Engineered with", value: "Claude by Anthropic")
+                    Link("License: CC BY-SA 4.0", destination: AppInfo.license)
+                        .accessibilityIdentifier("about.license")
+                }
             }
-            .themedScreen()
-            .mainButton("Send Feedback") { showingFeedback = true }
+            .compactScreen()
             .navigationTitle("About")
             .sheet(isPresented: $showingFeedback) {
-                FeedbackView(appName: "TakeAChanceOnMe")
+                FeedbackView()
             }
         }
     }
+}
+
+#Preview {
+    AboutView()
 }

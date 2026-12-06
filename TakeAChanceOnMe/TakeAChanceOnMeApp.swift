@@ -12,9 +12,9 @@ struct TakeAChanceOnMeApp: App {
     var body: some Scene {
         WindowGroup {
             TabView {
-                Tab("Take A Chance", systemImage: "die.face.6.fill") { ContentView() }
-                Tab("Dice Bag", systemImage: "bag.fill") { DiceBagView() }
-                Tab("About", systemImage: "info.circle.fill") { AboutView() }
+                Tab("Take A Chance", systemImage: "die.face.6") { ContentView() }
+                Tab("Dice Bag", systemImage: "bag") { DiceBagView() }
+                Tab("About", systemImage: "info.circle") { AboutView() }
             }
         }
     }
