@@ -58,7 +58,7 @@ final class LayoutTests: XCTestCase {
                 }
                 // REM: He asked for no scrolling (2026-12-06 11:04), at the large text he uses.
                 if size != "AccessibilityXXXL" {
-                    let last = element(app, tab == "Dice Bag" ? "dice.row.7.on" : "chance.stepper")
+                    let last = element(app, tab == "Dice Bag" ? "dice.row.7.on" : "chance.max")
                     XCTAssertLessThanOrEqual(last.frame.maxY, generate.frame.minY, "Fits: \(tab) at \(size)")
                 }
             }
@@ -72,6 +72,33 @@ final class LayoutTests: XCTestCase {
                 let credits = element(app, "about.credits")
                 XCTAssertTrue(credits.isHittable, "All of About fits at \(size)")
                 if isPhone { XCTAssertLessThanOrEqual(credits.frame.maxY, app.tabBars.firstMatch.frame.minY, "About at \(size)") }
+            }
+            app.terminate()
+        }
+    }
+
+    // REM: Build 22 on his phone, 2026-12-06 14:03: the box read "1..." instead of "100". Bold is
+    // the widest the digits get (the Bold Text setting).
+    func testNumbersAreNeverCutOff() {
+        for size in ["L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXXXL"] {
+            let app = launch(size: size)
+            let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(rawValue: "UICTContentSizeCategory\(size)"))
+            let body = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
+            let digits = ("100" as NSString).size(withAttributes: [.font: UIFont.boldSystemFont(ofSize: body.pointSize)]).width
+            let box = element(app, "chance.max")
+            XCTAssertTrue(box.waitForExistence(timeout: 10))
+            shoot(app, "Width Chance \(size)")
+            XCTAssertGreaterThanOrEqual(box.frame.width, digits + 14, "Take A Chance box at \(size)")
+            open("Dice Bag", in: app)
+            let sides = element(app, "dice.row.1.sides"), toggle = element(app, "dice.row.1.on")
+            XCTAssertTrue(sides.waitForExistence(timeout: 5))
+            shoot(app, "Width Dice \(size)")
+            XCTAssertGreaterThanOrEqual(sides.frame.width, digits + 14, "Dice box at \(size)")
+            // On one line, the result sits between the switch and the box.
+            if toggle.frame.maxY > sides.frame.midY {
+                let room = sides.frame.minX - toggle.frame.maxX
+                print("WIDTH \(size) digits \(Int(digits)) box \(Int(sides.frame.width)) room for result \(Int(room))")
+                XCTAssertGreaterThanOrEqual(room, digits + 16, "Dice result at \(size)")
             }
             app.terminate()
         }
@@ -102,8 +129,6 @@ final class LayoutTests: XCTestCase {
         generate.tap()
         XCTAssertEqual(element(app, "chance.result").value as? String, "1")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Generate closes the number pad")
-        app.steppers["chance.stepper"].buttons.element(boundBy: 1).tap()
-        XCTAssertEqual(box.value as? String, "2", "Plus changes the box")
         shoot(app, "Result")
     }
 

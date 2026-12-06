@@ -15,11 +15,14 @@ struct ContentView: View {
     @State private var rollCount = 0
     @FocusState private var isEditing: Bool
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.verticalSizeClass) private var heightClass
 
     private var isReady: Bool { NumberRule.isValid(maximum) }
 
     private var rowLayout: AnyLayout {
-        textSize.isAccessibilitySize
+        // REM: Build 22 on his phone, 2026-12-06 14:03: at large text the label squeezed the box
+        // until it read "1..." instead of "100". Now the label goes above the box sooner.
+        textSize >= .xxLarge
             ? AnyLayout(VStackLayout(alignment: .leading))
             : AnyLayout(HStackLayout())
     }
@@ -27,6 +30,14 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             Form {
+                // REM: His ask, 2026-12-06: "a hero image of the blue dice glyph". It steps aside
+                // when the phone is sideways or the text is at its largest, so nothing scrolls.
+                if heightClass != .compact, textSize <= .accessibility2 {
+                    Section {
+                        HeroDie()
+                    }
+                }
+
                 Section {
                     ResultNumber(result: savedResult == 0 ? nil : savedResult)
                         // Apple has no larger style than Large Title, so this one scales from it
@@ -45,12 +56,6 @@ struct ContentView: View {
                             .focused($isEditing)
                             .accessibilityIdentifier("chance.max")
                     }
-                    Stepper("Up or down by 1", value: Binding(
-                        get: { maximum ?? 1 },
-                        set: { maximum = $0 }
-                    ), in: NumberRule.range)
-                    .accessibilityValue(maximum.map(String.init) ?? "Empty")
-                    .accessibilityIdentifier("chance.stepper")
                 } footer: {
                     if !isReady {
                         Text("Enter a number from 1 to 100.")

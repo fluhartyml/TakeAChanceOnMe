@@ -17,10 +17,7 @@ struct AboutView: View {
                 Section {
                     // REM: His question, 2026-12-06: "whered the die glyph go?" It is back.
                     VStack(spacing: 4) {
-                        Image(systemName: "die.face.6.fill")
-                            .font(.system(size: 60))
-                            .foregroundStyle(.tint)
-                            .accessibilityHidden(true)
+                        HeroDie()
                         Text(AppInfo.name)
                             .font(.headline)
                         // The tagline steps aside at the largest sizes, so the links fit.

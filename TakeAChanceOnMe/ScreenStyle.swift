@@ -56,11 +56,26 @@ extension View {
     }
 }
 
+/// The blue die at the top of Take A Chance and About.
+struct HeroDie: View {
+    var body: some View {
+        Image(systemName: "die.face.6.fill")
+            .font(.system(size: 60))
+            .foregroundStyle(.tint)
+            .frame(maxWidth: .infinity)
+            .listRowBackground(Color.clear)
+            .listRowInsets(.vertical, 0)
+            .accessibilityHidden(true)
+    }
+}
+
 /// A box for a whole number from 1 to 100.
 struct NumberField: View {
     let title: String
     @Binding var number: Int?
     @State private var text: String
+    // Room for "100" at every text size.
+    @ScaledMetric(relativeTo: .body) private var minimumWidth: CGFloat = 50
 
     init(title: String, number: Binding<Int?>) {
         self.title = title
@@ -76,13 +91,10 @@ struct NumberField: View {
                 let shown = number.map(String.init) ?? ""
                 if shown != typed { text = shown }
             }
-            .onChange(of: number) { _, newValue in
-                let shown = newValue.map(String.init) ?? ""
-                if shown != text { text = shown }
-            }
             .textFieldStyle(.roundedBorder)
             .multilineTextAlignment(.trailing)
             .keyboardType(.numberPad)
+            .frame(minWidth: minimumWidth)
             .accessibilityLabel(title)
             .accessibilityHint("Enter a whole number from 1 to 100")
     }
