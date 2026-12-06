@@ -56,11 +56,16 @@ extension View {
     }
 }
 
-/// The blue die at the top of Take A Chance and About.
+/// The blue die on Take A Chance and About.
 struct HeroDie: View {
+    /// Grows to fit the space it is given, instead of About's small die.
+    var fills = false
+
     var body: some View {
         Image(systemName: "die.face.6.fill")
-            .font(.system(size: 60))
+            .resizable()
+            .scaledToFit()
+            .frame(maxWidth: fills ? .infinity : 60, maxHeight: fills ? .infinity : 60)
             .foregroundStyle(.tint)
             .frame(maxWidth: .infinity)
             .listRowBackground(Color.clear)

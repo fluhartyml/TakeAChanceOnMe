@@ -8,16 +8,25 @@
 import SwiftUI
 
 struct ContentView: View {
-    // REM: The number and the last result survive closing the app, like the dice (audit 2 item 12).
+    // REM: The top number survives closing the app (audit 2 item 12). The result does not: build 23
+    // opened with his last roll "where the ? used to be" (his word, 2026-12-06).
     @AppStorage("chanceMaximum") private var savedMaximum = 100
-    @AppStorage("chanceResult") private var savedResult = 0
+    @State private var result: Int?
     @State private var maximum: Int? = UserDefaults.standard.object(forKey: "chanceMaximum") as? Int ?? 100
     @State private var rollCount = 0
+    @State private var screenBottom: CGFloat = 0
+    @State private var numberBottom: CGFloat = 0
     @FocusState private var isEditing: Bool
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.verticalSizeClass) private var heightClass
 
     private var isReady: Bool { NumberRule.isValid(maximum) }
+
+    // The die steps aside when the phone is sideways or the text is at its largest, so nothing scrolls.
+    private var showsHero: Bool { heightClass != .compact && textSize <= .accessibility2 }
+
+    /// The room between the number box and Generate, less the gaps around the die.
+    private var heroHeight: CGFloat { max(screenBottom - numberBottom - 48, 100) }
 
     private var rowLayout: AnyLayout {
         // REM: Build 22 on his phone, 2026-12-06 14:03: at large text the label squeezed the box
@@ -30,16 +39,8 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             Form {
-                // REM: His ask, 2026-12-06: "a hero image of the blue dice glyph". It steps aside
-                // when the phone is sideways or the text is at its largest, so nothing scrolls.
-                if heightClass != .compact, textSize <= .accessibility2 {
-                    Section {
-                        HeroDie()
-                    }
-                }
-
                 Section {
-                    ResultNumber(result: savedResult == 0 ? nil : savedResult)
+                    ResultNumber(result: result)
                         // Apple has no larger style than Large Title, so this one scales from it
                         // and stops growing before it pushes the number box off the screen.
                         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
@@ -56,6 +57,9 @@ struct ContentView: View {
                             .focused($isEditing)
                             .accessibilityIdentifier("chance.max")
                     }
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { bottom in
+                        if !isEditing { numberBottom = bottom }
+                    }
                 } footer: {
                     if !isReady {
                         Text("Enter a number from 1 to 100.")
@@ -63,11 +67,42 @@ struct ContentView: View {
                             .accessibilityIdentifier("chance.error")
                     }
                 }
+
+                // REM: His word, 2026-12-06: "i want the title and glyph moved to below the number
+                // 100 and above generate", arranged like About. Then: "size to fit height and width
+                // so its really big". The die takes all the room the words leave.
+                if showsHero {
+                    Section {
+                        VStack(spacing: 4) {
+                            HeroDie(fills: true)
+                            // REM: His word: "the text under the glyph should be normal body text".
+                            Text(AppInfo.name)
+                                .font(.body)
+                                .accessibilityAddTraits(.isHeader)
+                                .accessibilityIdentifier("chance.title")
+                            if !textSize.isAccessibilitySize {
+                                Text("Pick a number, take a chance.")
+                                    .font(.body)
+                                    .accessibilityIdentifier("chance.tagline")
+                            }
+                        }
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: heroHeight)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(.vertical, 0)
+                    }
+                }
             }
+            // The number pad doesn't resize the die: nothing is measured while typing.
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { bottom in
+                if !isEditing { screenBottom = bottom }
+            }
+            .contentMargins(.bottom, 0, for: .scrollContent)
             .scrollDismissesKeyboard(.interactively)
             .compactScreen()
             .generateButton(id: "chance.generate", isEnabled: isReady, action: generate)
-            .navigationTitle("Take A Chance")
+            .navigationTitle(showsHero ? "" : "Take A Chance")
             .toolbar {
                 if isEditing {
                     ToolbarItem(placement: .confirmationAction) {
@@ -86,9 +121,10 @@ struct ContentView: View {
     private func generate() {
         guard let maximum, isReady else { return }
         isEditing = false
-        savedResult = Int.random(in: 1...maximum)
+        let roll = Int.random(in: 1...maximum)
+        result = roll
         rollCount += 1
-        AccessibilityNotification.Announcement("Result \(savedResult)").post()
+        AccessibilityNotification.Announcement("Result \(roll)").post()
     }
 }
 

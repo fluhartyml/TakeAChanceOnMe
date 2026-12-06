@@ -60,6 +60,14 @@ final class LayoutTests: XCTestCase {
                 if size != "AccessibilityXXXL" {
                     let last = element(app, tab == "Dice Bag" ? "dice.row.7.on" : "chance.max")
                     XCTAssertLessThanOrEqual(last.frame.maxY, generate.frame.minY, "Fits: \(tab) at \(size)")
+                    // REM: His word 2026-12-06: the title and die go below the 100 and above Generate.
+                    if tab == "Take A Chance" {
+                        let title = element(app, "chance.title"), tagline = element(app, "chance.tagline")
+                        XCTAssertTrue(title.exists, "Title at \(size)")
+                        XCTAssertGreaterThanOrEqual(title.frame.minY, last.frame.maxY, "Title below the number at \(size)")
+                        let bottom = tagline.exists ? tagline : title
+                        XCTAssertLessThanOrEqual(bottom.frame.maxY, generate.frame.minY, "Title above Generate at \(size)")
+                    }
                 }
             }
             open("About", in: app)
@@ -130,6 +138,12 @@ final class LayoutTests: XCTestCase {
         XCTAssertEqual(element(app, "chance.result").value as? String, "1")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Generate closes the number pad")
         shoot(app, "Result")
+
+        // REM: Build 23 opened with his last roll "where the ? used to be" (2026-12-06).
+        app.terminate()
+        let again = launch(fresh: false)
+        XCTAssertTrue(element(again, "chance.result").waitForExistence(timeout: 10))
+        XCTAssertEqual(element(again, "chance.result").value as? String, "No result yet", "Opens with ?")
     }
 
     func testFreshDiceBagRollsAndRemembers() {

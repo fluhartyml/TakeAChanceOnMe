@@ -29,7 +29,8 @@
 //  code is should comply with apples HIG").
 //
 //  Features:
-//    - Take A Chance: blue die, result, number box, Generate; remembers the number and result.
+//    - Take A Chance: result, number box, a large blue die with the app's name, Generate.
+//      Remembers the number; always opens with "?".
 //      No stepper: Michael had it removed the day it was added (2026-12-06)
 //    - Dice Bag: seven named dice, each with a switch, result and 1 to 100 sides; all saved
 //    - About: die, feedback with an optional screenshot, share, support, privacy, license
